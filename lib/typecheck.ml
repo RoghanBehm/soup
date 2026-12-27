@@ -6,7 +6,7 @@ exception TypeError of string
 (* https://bernsteinbear.com/blog/type-inference/ *)
 (* https://dl.acm.org/doi/epdf/10.1145/582153.582176 *)
 
-(* algorithm W, but we thread a substition through isntead of doing the silly map composition thing *)
+(* algorithm W, but we thread a substitution through isntead of doing the silly map composition thing *)
 
 type idx = int
 
@@ -15,6 +15,8 @@ module Sub = Map.Make (Int)
 type monotype = TVar of idx | TCon of string * monotype list
 
 type polytype = Forall of idx list * monotype
+
+type subst = monotype Sub.t
 
 let int_t = TCon ("int", [])
 
@@ -40,6 +42,23 @@ let tvar = ref 0
 
 let fresh () = incr tvar ; TVar !tvar
 
+type typed_expr = {expr: expr; ty: monotype}
+
+and expr =
+  (* ast constructors w/ types *)
+  | EInt of int
+  | EBool of bool
+  | EVar of string
+  | ELet of string * typed_expr * typed_expr
+  | EFun of func * typed_expr
+  | EApp of typed_expr * typed_expr
+  | EBinOp of binop * typed_expr * typed_expr
+  | EUOp of uop * typed_expr
+  | EIf of {cond: typed_expr; then_: typed_expr; else_: typed_expr}
+  | EUnit
+
+and func = {name: string; params: (string * monotype) list; body: typed_expr}
+
 let rec find sub t =
   match t with
   | TVar id -> (
@@ -54,7 +73,7 @@ let rec occurs sub id t =
   | TCon (_, args) ->
       List.exists (occurs sub id) args
 
-let rec instantiate sub (Forall (ids, t)) =
+let instantiate sub (Forall (ids, t)) =
   let fresh_ts =
     List.fold_left (fun acc id -> Sub.add id (fresh ()) acc) Sub.empty ids
   in
@@ -95,21 +114,22 @@ let rec unify sub t1 t2 =
         raise (TypeError "un-unifiable")
       else List.fold_left2 unify sub args args'
 
-let rec infer sub env = function
+let rec infer sub env : Parser.expr -> subst * typed_expr = function
   | EInt x ->
-      (sub, int_t)
+      (sub, {expr= EInt x; ty= int_t})
   | EBool b ->
-      (sub, bool_t)
+      (sub, {expr= EBool b; ty= bool_t})
   | EVar v -> (
     match Env.find_opt v env with
     | Some m ->
-        (sub, instantiate sub m)
+        (sub, {expr= EVar v; ty= instantiate sub m})
     | None ->
         raise (TypeError (Printf.sprintf "unbound var '%s'" v)) )
   | ELet (n, e1, e2) ->
       let sub, e1_t = infer sub env e1 in
-      let env' = Env.add n (generalise sub env e1_t) env in
-      infer sub env' e2
+      let env' = Env.add n (generalise sub env e1_t.ty) env in
+      let sub, e2_t = infer sub env' e2 in
+      (sub, {expr= ELet (n, e1_t, e2_t); ty= e2_t.ty})
   | EFun ({name; params; body}, e) ->
       let param_ts = List.map (fun _ -> fresh ()) params in
       let fresh_t = fresh () in
@@ -121,34 +141,42 @@ let rec infer sub env = function
           env'
       in
       let sub, body_t = infer sub env'' body in
-      let sub = unify sub fresh_t (List.fold_right func_t param_ts body_t) in
-      infer sub (Env.add name (generalise sub env fresh_t) env) e
+      let sub = unify sub fresh_t (List.fold_right func_t param_ts body_t.ty) in
+      let sub, te =
+        infer sub (Env.add name (generalise sub env fresh_t) env) e
+      in
+      ( sub
+      , { expr=
+            EFun ({name; params= List.combine params param_ts; body= body_t}, te)
+        ; ty= te.ty } )
   | EApp (f, arg) ->
       let sub, f_t = infer sub env f in
       let sub, arg_t = infer sub env arg in
       let r = fresh () in
-      let sub = unify sub f_t (func_t arg_t r) in
-      (sub, r)
+      let sub = unify sub f_t.ty (func_t arg_t.ty r) in
+      (sub, {expr= EApp (f_t, arg_t); ty= r})
   | EBinOp (op, e1, e2) ->
       let sub, e1_t = infer sub env e1 in
       let sub, e2_t = infer sub env e2 in
       let r = fresh () in
-      let sub = unify sub (binop_type op) (func_t e1_t (func_t e2_t r)) in
-      (sub, r)
+      let sub = unify sub (binop_type op) (func_t e1_t.ty (func_t e2_t.ty r)) in
+      (sub, {expr= EBinOp (op, e1_t, e2_t); ty= r})
   | EUOp (op, e) ->
       let sub, e_t = infer sub env e in
       let r = fresh () in
-      let sub = unify sub (uop_type op) (func_t e_t r) in
-      (sub, r)
+      let sub = unify sub (uop_type op) (func_t e_t.ty r) in
+      (sub, {expr= EUOp (op, e_t); ty= r})
   | EIf {cond; then_; else_} ->
       let sub, then_t = infer sub env then_ in
       let sub, else_t = infer sub env else_ in
       let sub, cond_t = infer sub env cond in
-      let sub = unify sub cond_t bool_t in
-      let sub = unify sub then_t else_t in
-      (sub, else_t)
+      let sub = unify sub cond_t.ty bool_t in
+      let sub = unify sub then_t.ty else_t.ty in
+      ( sub
+      , {expr= EIf {cond= cond_t; then_= then_t; else_= else_t}; ty= else_t.ty}
+      )
   | EUnit ->
-      (sub, unit_t)
+      (sub, {expr= EUnit; ty= unit_t})
 
 let rec string_of_type sub t =
   match find sub t with
@@ -164,5 +192,5 @@ let rec string_of_type sub t =
       name
 
 let type_of e =
-  let sub, t = infer Sub.empty Env.empty e in
-  string_of_type sub t
+  let sub, typed = infer Sub.empty Env.empty e in
+  string_of_type sub typed.ty
