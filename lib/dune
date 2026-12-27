@@ -1,2 +1,4 @@
 (library
- (name soup))
+ (name soup)
+ (preprocess
+  (pps ppx_deriving.show)))

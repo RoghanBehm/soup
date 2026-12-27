@@ -10,6 +10,7 @@ Clflags.include_dirs :=
   ; "/Users/roghanbehm/.opam/5.5.2/lib/trie"
   ; "/Users/roghanbehm/.opam/5.5.2/lib/result"
   ; "/Users/roghanbehm/.opam/5.5.2/lib/react"
+  ; "/Users/roghanbehm/.opam/5.5.2/lib/ppx_deriving/runtime"
   ; "/Users/roghanbehm/.opam/5.5.2/lib/ocplib-endian/bigstring"
   ; "/Users/roghanbehm/.opam/5.5.2/lib/ocplib-endian"
   ; "/Users/roghanbehm/.opam/5.5.2/lib/ocaml/unix"

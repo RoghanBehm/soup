@@ -8,11 +8,11 @@ exception TypeError of string
 
 (* algorithm W, but we thread a substitution through isntead of doing the silly map composition thing *)
 
-type idx = int
+type idx = int [@@deriving show]
 
 module Sub = Map.Make (Int)
 
-type monotype = TVar of idx | TCon of string * monotype list
+type monotype = TVar of idx | TCon of string * monotype list [@@deriving show]
 
 type polytype = Forall of idx list * monotype
 
@@ -45,17 +45,24 @@ let fresh () = incr tvar ; TVar !tvar
 type typed_expr = {expr: expr; ty: monotype}
 
 and expr =
-  (* ast constructors w/ types *)
   | EInt of int
   | EBool of bool
   | EVar of string
   | ELet of string * typed_expr * typed_expr
   | EFun of func * typed_expr
   | EApp of typed_expr * typed_expr
-  | EBinOp of binop * typed_expr * typed_expr
-  | EUOp of uop * typed_expr
+  | EBinOp of
+      (binop
+      [@printer fun fmt op -> Format.pp_print_string fmt (string_of_binop op)]
+      )
+      * typed_expr
+      * typed_expr
+  | EUOp of
+      (uop[@printer fun fmt op -> Format.pp_print_string fmt (string_of_uop op)])
+      * typed_expr
   | EIf of {cond: typed_expr; then_: typed_expr; else_: typed_expr}
   | EUnit
+[@@deriving show]
 
 and func = {name: string; params: (string * monotype) list; body: typed_expr}
 
