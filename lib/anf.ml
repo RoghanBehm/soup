@@ -30,13 +30,12 @@ type cexpr =
   | CIf of atom * expr * expr
   | CBinOp of binop * atom * atom
   | CUOp of uop * atom
-  | CLambda of var list * expr
 
 and func = {fn: var; params: var list; body: expr}
 
 and expr = Return of cexpr | Let of var * cexpr * expr | Fun of func * expr
 
-let rec normalise_cexpr (wrap : cexpr -> expr) : Typecheck.typed_expr -> expr =
+let rec normalise_cexpr (wrap : cexpr -> expr) : typed_expr -> expr =
  fun {expr; ty= t} ->
   match expr with
   | EInt i ->
@@ -46,10 +45,18 @@ let rec normalise_cexpr (wrap : cexpr -> expr) : Typecheck.typed_expr -> expr =
   | EVar n ->
       wrap (CAtom (Var {name= n; ty= t}))
   | ELet (name, e1, e2) ->
-      raise NotImplemented
-  | EFun ({name= n; params= p; body= b}, e) ->
-      raise NotImplemented
+      normalise_cexpr (fun c -> Let ({name; ty= e1.ty}, c, normalise e2)) e1
+  | EFun ({name; params; body}, e) ->
+      let fn_ty =
+        List.fold_right (fun (_, p_ty) acc -> func_t p_ty acc) params body.ty
+      in
+      let params =
+        List.map (fun (p_name, p_ty) -> {name= p_name; ty= p_ty}) params
+      in
+      Fun ({fn= {name; ty= fn_ty}; params; body= normalise body}, normalise e)
   | EApp (e1, e2) ->
+      (* i need to do a commutative thing, like if e1 is a Let,
+                        i wrap the App in a Let and call normalise on the Let *)
       raise NotImplemented
   | EBinOp (op, e1, e2) ->
       raise NotImplemented
@@ -58,7 +65,6 @@ let rec normalise_cexpr (wrap : cexpr -> expr) : Typecheck.typed_expr -> expr =
   | EIf {cond= c; then_= t; else_= e} ->
       raise NotImplemented
   | EUnit ->
-      raise NotImplemented
+      wrap (CAtom Unit)
 
-let rec normalise (e : Typecheck.typed_expr) : expr =
-  normalise_cexpr (fun c -> Return c) e
+and normalise (e : typed_expr) : expr = normalise_cexpr (fun c -> Return c) e
