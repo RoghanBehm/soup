@@ -105,6 +105,8 @@ let rec parse_atom = function
             raise (ParseError "Expected parameter or '='")
       in
       let params, r = parse_params r in
+      if params = [] then
+        raise (ParseError "Function needs at least one parameter") ;
       let body, r = parse_expr r in
       let r = expect END r in
       let rest, r = parse_expr r in

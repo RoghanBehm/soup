@@ -1,7 +1,5 @@
 open Typecheck
 
-exception N
-
 let rec apply_sub sub = function
   | TVar idx ->
       Sub.find_opt idx sub
