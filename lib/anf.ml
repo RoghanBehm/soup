@@ -32,7 +32,10 @@ and expr = Return of cexpr | Let of var * cexpr * expr | Fun of func * expr
 let rec spine args f =
   match f.expr with EApp (f, arg) -> spine (arg :: args) f | _ -> (f, args)
 
-let rec normalise_cexpr (wrap : cexpr -> expr) : typed_expr -> expr =
+let rec normalise (e : typed_expr) : expr =
+  normalise_cexpr (fun c -> Return c) e
+
+and normalise_cexpr (wrap : cexpr -> expr) : typed_expr -> expr =
  fun {expr; ty} ->
   match expr with
   | EInt i ->
@@ -41,6 +44,8 @@ let rec normalise_cexpr (wrap : cexpr -> expr) : typed_expr -> expr =
       wrap (CAtom (Bool b))
   | EVar n ->
       wrap (CAtom (Var {name= n; ty}))
+  | EUnit ->
+      wrap (CAtom Unit)
   | ELet (name, e1, e2) ->
       normalise_cexpr
         (fun c -> Let ({name; ty= e1.ty}, c, normalise_cexpr wrap e2))
@@ -67,10 +72,6 @@ let rec normalise_cexpr (wrap : cexpr -> expr) : typed_expr -> expr =
       normalise_atom (fun c -> wrap (CUOp (op, c))) e
   | EIf {cond= c; then_= t; else_= e} ->
       normalise_atom (fun c -> wrap (CIf (c, normalise t, normalise e))) c
-  | EUnit ->
-      wrap (CAtom Unit)
-
-and normalise (e : typed_expr) : expr = normalise_cexpr (fun c -> Return c) e
 
 and normalise_atom (wrap : atom -> expr) (e : typed_expr) : expr =
   normalise_cexpr
@@ -82,12 +83,12 @@ and normalise_atom (wrap : atom -> expr) (e : typed_expr) : expr =
           Let (v, c, wrap (Var v)) )
     e
 
-and normalise_atoms k = function
+and normalise_atoms wrap = function
   | [] ->
-      k []
-      (* k is a closure, so on hitting empty list it'll have accumulated atoms to wrap *)
+      wrap []
+      (* wrap is a closure, so on hitting empty list it'll have accumulated atoms to wrap *)
   | x :: xs ->
-      normalise_atom (fun c -> normalise_atoms (fun d -> k (c :: d)) xs) x
+      normalise_atom (fun c -> normalise_atoms (fun d -> wrap (c :: d)) xs) x
 
 (* pretty printing *)
 let pp_atom fmt = function

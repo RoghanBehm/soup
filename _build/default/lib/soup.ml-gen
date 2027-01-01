@@ -3,11 +3,11 @@
 (** @canonical Soup.Anf *)
 module Anf = Soup__Anf
 
+(** @canonical Soup.Cfg *)
+module Cfg = Soup__Cfg
+
 (** @canonical Soup.Elaboration *)
 module Elaboration = Soup__Elaboration
-
-(** @canonical Soup.Eval *)
-module Eval = Soup__Eval
 
 (** @canonical Soup.Lexer *)
 module Lexer = Soup__Lexer

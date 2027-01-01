@@ -8,11 +8,12 @@ exception TypeError of string
 
 (* algorithm W, but we thread a substitution through isntead of doing the silly map composition thing *)
 
-type idx = int [@@deriving show]
+type idx = int [@@deriving show {with_path= false}]
 
 module Sub = Map.Make (Int)
 
-type monotype = TVar of idx | TCon of string * monotype list [@@deriving show]
+type monotype = TVar of idx | TCon of string * monotype list
+[@@deriving show {with_path= false}]
 
 type polytype = Forall of idx list * monotype
 
@@ -62,7 +63,7 @@ and expr =
       * typed_expr
   | EIf of {cond: typed_expr; then_: typed_expr; else_: typed_expr}
   | EUnit
-[@@deriving show]
+[@@deriving show {with_path= false}]
 
 and func = {name: string; params: (string * monotype) list; body: typed_expr}
 

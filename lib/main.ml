@@ -1,7 +1,6 @@
 open Token
 open Lexer
 open Parser
-open Eval
 open Resolver
 open Typecheck
 open Elaboration
