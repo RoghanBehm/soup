@@ -38,5 +38,6 @@ type block =
 
 type func = {params: var list; entry: BlockTag.t; blocks: block BlockMap.t}
 
+type program = {funcs: func list; main: expr}
 (* in a way, cfg nodes take the place of anf exprs (with a very different internal structure) *)
 (* i need to do closure conversion before i continue with this *)
