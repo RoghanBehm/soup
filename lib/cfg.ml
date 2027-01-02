@@ -21,7 +21,7 @@ type place = BlockTag.t * atom list
 
 type rhs =
   | Atom of atom
-  | App of atom * atom list
+  | App of var * atom list (* var is a closure *)
   | BinOp of binop * atom * atom
   | UOp of uop * atom
 
