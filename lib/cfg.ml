@@ -1,5 +1,6 @@
 open Anf
 open Parser
+open Typecheck
 
 module BlockTag = struct
   type t = int
@@ -16,6 +17,10 @@ module G = struct
 end
 
 module BlockMap = Map.Make (BlockTag)
+
+let fresh =
+  let counter = ref 0 in
+  fun () -> incr counter ; !counter
 
 type place = BlockTag.t * atom list
 
@@ -60,3 +65,35 @@ let build_rhs = function
       UOp (op, e)
   | CIf _ ->
       failwith "CIf handled hgierh up"
+
+let rec build_cfg is params btag = function
+  | Anf.Return (CIf (a, e1, e2)) ->
+      let t1 = fresh () in
+      let t2 = fresh () in
+      let b =
+        { block_params= params
+        ; instrs= List.rev is
+        ; termi= Branch (a, (t1, []), (t2, [])) }
+      in
+      ((btag, b) :: build_cfg [] [] t1 e1) @ build_cfg [] [] t2 e2
+  | Anf.Return x ->
+      let ins, termi =
+        match x with
+        | CAtom a ->
+            ([], Return a)
+        | CApp (f, args) ->
+            ([], TailCall (f, args))
+        | _ ->
+            let t = {name= fresh_name (); ty= unit_t} in
+            ([(t, build_rhs x)], Return (Var t))
+      in
+      [(btag, {block_params= params; instrs= List.rev (is @ ins); termi})]
+  | _ ->
+      raise NotImplemented
+
+(* newblock_e1 = {[x]; []; }
+   make block for e2
+
+
+
+   Branch (a, (e1blocktag, []), (e2blocktag, []))   *)
