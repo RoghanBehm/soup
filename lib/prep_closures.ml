@@ -1,30 +1,39 @@
 open Anf
 module Arities = Map.Make (String)
 
-let rec conv ar = function
+let rec exp ar = function
   | Fun ({fn; params; body}, e) ->
       let ar = Arities.add fn.name (List.length params) ar in
-      Fun ({fn; params; body= conv ar body}, conv ar e)
+      Fun ({fn; params; body= exp ar body}, exp ar e)
+  | Let (v, ce, e) ->
+      exp_app (fun d -> Let (v, d, exp ar e)) ar ce
   | Return ce ->
-      conv_cexpr (fun d -> Return d) ar ce
-  | _ ->
-      raise NotImplemented
+      exp_app (fun d -> Return d) ar ce
 
-and conv_cexpr wrap ar = function
-  | CApp (Var a, xs) ->
-      if List.length xs < Arities.find a.name ar then
+and exp_app wrap ar = function
+  | CApp (Var a, xs) as ce ->
+      let given = List.length xs in
+      let arity = Option.value (Arities.find_opt a.name ar) ~default:1 in
+      if given = arity then wrap ce
+      else if given < arity then
         let g = {name= fresh_name (); ty= a.ty}
         and y = {name= fresh_name (); ty= a.ty} in
         Fun
           ( { fn= g
             ; params= [y]
-            ; body=
-                conv_cexpr (fun d -> Return d) ar (CApp (Var a, xs @ [Var y]))
+            ; body= exp_app (fun d -> Return d) ar (CApp (Var a, xs @ [Var y]))
             }
           , wrap (CAtom (Var g)) )
-      else raise NotImplemented
-  | _ ->
-      raise NotImplemented
+      else
+        let t = {name= fresh_name (); ty= a.ty} in
+        Let
+          ( t
+          , CApp (Var a, List.take arity xs)
+          , exp_app wrap ar (CApp (Var t, List.drop arity xs)) )
+  | CIf (a, e1, e2) ->
+      wrap (CIf (a, exp ar e1, exp ar e2))
+  | ce ->
+      wrap ce
 
 module FSet = Set.Make (struct
   type t = var

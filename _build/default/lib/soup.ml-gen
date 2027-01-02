@@ -6,9 +6,6 @@ module Anf = Soup__Anf
 (** @canonical Soup.Cfg *)
 module Cfg = Soup__Cfg
 
-(** @canonical Soup.Closure_conv *)
-module Closure_conv = Soup__Closure_conv
-
 (** @canonical Soup.Elaboration *)
 module Elaboration = Soup__Elaboration
 
@@ -20,6 +17,9 @@ module Main = Soup__Main
 
 (** @canonical Soup.Parser *)
 module Parser = Soup__Parser
+
+(** @canonical Soup.Prep_closures *)
+module Prep_closures = Soup__Prep_closures
 
 (** @canonical Soup.Resolver *)
 module Resolver = Soup__Resolver

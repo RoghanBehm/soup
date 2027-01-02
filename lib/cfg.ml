@@ -24,6 +24,8 @@ type rhs =
   | App of var * atom list (* var is a closure *)
   | BinOp of binop * atom * atom
   | UOp of uop * atom
+  | MakeClosure of string * atom list
+  | EnvGrab of var * int
 
 type terminator =
   | Jump of place (* one block + args *)
@@ -40,4 +42,21 @@ type func = {params: var list; entry: BlockTag.t; blocks: block BlockMap.t}
 
 type program = {funcs: func list; main: expr}
 (* in a way, cfg nodes take the place of anf exprs (with a very different internal structure) *)
-(* i need to do closure conversion before i continue with this *)
+
+let as_var = function
+  | Var v ->
+      v
+  | Int _ | Bool _ | Unit ->
+      failwith "called something weird (not a function)"
+
+let build_rhs = function
+  | CAtom a ->
+      Atom a
+  | CApp (f, args) ->
+      App (as_var f, args)
+  | CBinOp (op, a1, a2) ->
+      BinOp (op, a1, a2)
+  | CUOp (op, e) ->
+      UOp (op, e)
+  | CIf _ ->
+      failwith "CIf handled hgierh up"
